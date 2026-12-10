@@ -35,6 +35,11 @@ if (componentIslands) {
   reducers.push(['Island', data => data && data?.__nuxt_island && isValidIslandKey(data.__nuxt_island.key) && data.__nuxt_island])
 }
 
+const BUILTIN_PAYLOAD_REDUCER = Symbol.for('nuxt.builtinPayloadReducer')
+for (const [, fn] of reducers) {
+  (fn as unknown as Record<symbol, boolean>)[BUILTIN_PAYLOAD_REDUCER] = true
+}
+
 const plugin: Plugin & ObjectPlugin = defineNuxtPlugin({
   name: 'nuxt:revive-payload:server',
   setup () {

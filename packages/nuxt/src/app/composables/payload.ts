@@ -1,7 +1,7 @@
 import { hasProtocol, joinURL } from 'ufo'
 import { parse, unflatten } from 'devalue'
 import { defineLink } from '@unhead/vue'
-import { onServerPrefetch, reactive } from 'vue'
+import { onServerPrefetch, reactive, shallowReactive } from 'vue'
 import { isInComponentSetup, tryUseNuxtApp, useNuxtApp, useRuntimeConfig } from '../nuxt'
 import type { NuxtPayload } from '../nuxt'
 import { onServerPrefetch as markServerPrefetch } from './server-prefetch'
@@ -284,7 +284,9 @@ export async function getNuxtClientPayload (): Promise<NuxtPayload | Partial<Nux
     return {} as Partial<NuxtPayload>
   }
 
-  const inlineData = await parsePayload(el.textContent || '')
+  const inlineData = el.dataset.nuxtPayloadFormat === 'json'
+    ? parsePlainJsonPayload(el.textContent || '')
+    : await parsePayload(el.textContent || '')
 
   // `prerenderedAt` is only set for build-time prerendered HTML - without it, the page
   // was rendered at runtime (`isr`/`swr`/`cache`) and the external payload must match
@@ -302,6 +304,40 @@ export async function getNuxtClientPayload (): Promise<NuxtPayload | Partial<Nux
   }
 
   return payloadCache
+}
+
+function rejectProtoKey (value: unknown): void {
+  if (!value || typeof value !== 'object') { return }
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i++) {
+      rejectProtoKey(value[i])
+    }
+    return
+  }
+  if (Object.hasOwn(value, '__proto__')) {
+    throw new Error('Cannot parse payload with __proto__ property')
+  }
+  for (const key of Object.keys(value)) {
+    rejectProtoKey((value as Record<string, unknown>)[key])
+  }
+}
+
+function parsePlainJsonPayload (payload: string): any {
+  const parsed = JSON.parse(payload.charCodeAt(0) === 0xFEFF ? payload.slice(1) : payload)
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Invalid plain JSON payload')
+  }
+  rejectProtoKey(parsed)
+  if (parsed.data && typeof parsed.data === 'object' && !Array.isArray(parsed.data)) {
+    parsed.data = shallowReactive(parsed.data)
+  }
+  if (parsed._errors && typeof parsed._errors === 'object' && !Array.isArray(parsed._errors)) {
+    parsed._errors = shallowReactive(parsed._errors)
+  }
+  if (parsed.state && typeof parsed.state === 'object' && !Array.isArray(parsed.state)) {
+    parsed.state = reactive(parsed.state)
+  }
+  return parsed
 }
 
 export async function parsePayload (payload: string): Promise<any> {

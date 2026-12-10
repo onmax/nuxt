@@ -193,8 +193,11 @@ export function parseData (html: string) {
   for (const attr of attrs.matchAll(/( |^)(?<key>[\w-]+)="(?<value>[^"]+)"/g)) {
     _attrs[attr!.groups!.key!] = attr!.groups!.value!
   }
+  const raw = script || ''
   return {
-    script: parsePayload(script || ''),
+    script: _attrs['data-nuxt-payload-format'] === 'json'
+      ? JSON.parse(raw.charCodeAt(0) === 0xFEFF ? raw.slice(1) : raw)
+      : parsePayload(raw),
     attrs: _attrs,
   }
 }

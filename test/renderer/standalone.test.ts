@@ -122,7 +122,14 @@ describe('renderer without a server builder', () => {
       const ssrContext = { config: {}, payload } as unknown as NuxtSSRContext
       const [script] = renderPayloadJsonScript({ ssrContext, data: payload })
 
-      expect(parse(script!.innerHTML as string)).toEqual(value === empty ? { serverRendered: true } : { [key]: original, serverRendered: true })
+      const html = script!.innerHTML as string
+      if (value === empty) {
+        expect(script!['data-nuxt-payload-format']).toBe('json')
+        expect(JSON.parse(html)).toEqual({ serverRendered: true })
+      } else {
+        expect(script!['data-nuxt-payload-format']).toBeUndefined()
+        expect(parse(html)).toEqual({ [key]: original, serverRendered: true })
+      }
       expect(payload[key]).toBe(value)
       expect(payload[key]).toEqual(original)
     }
@@ -133,7 +140,8 @@ describe('renderer without a server builder', () => {
     const ssrContext = { config: {}, payload } as unknown as NuxtSSRContext
     const [script] = renderPayloadJsonScript({ ssrContext, data: payload })
 
-    expect(parse(script!.innerHTML as string)).toEqual({ serverRendered: true })
+    expect(script!['data-nuxt-payload-format']).toBe('json')
+    expect(JSON.parse(script!.innerHTML as string)).toEqual({ serverRendered: true })
     expect(payload).toEqual({ data: {}, state: {}, once: new Set(), _errors: {}, serverRendered: true })
   })
 
